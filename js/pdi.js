@@ -73,11 +73,11 @@
       if (Date.now() > ses.expires - 30000 && !(await renew()) && (!ses || Date.now() >= ses.expires)) throw ended();
       r = await ask();
       if (r.status === 401 && await renew()) r = await ask();
-    } catch (e) { if (!ses) throw e; throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule may be blocking sign-in tokens. Check step 3."); }
+    } catch (e) { if (!ses) throw e; throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule may be blocking sign-in tokens. Check the CORS rule in Settings."); }
     if (r.status === 401) throw ended();
     if (r.status === 403) {
       const why = await r.json().catch(() => null), d = String((why && why.error && why.error.detail) || "");
-      if (/unscoped/i.test(d)) { drop(); throw new Error("This sign-in is missing a permission the checks need. Connect again to fix it."); }
+      if (/unscoped/i.test(d)) { drop(); throw new Error("This sign-in is missing a permission the checks need. Check in Settings that the client is linked to the useraccount scope, then connect again."); }
       throw new Error("Your PDI user can’t read " + table + ".");
     }
     if (!r.ok) throw new Error("Your PDI returned status " + r.status + ".");
