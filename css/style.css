@@ -52,3 +52,4 @@ ol.steps li{margin-bottom:.6rem;max-width:70ch}details{border-bottom:1px solid v
 section{margin-bottom:2rem}
 @media(max-width:760px){#sky text{display:none}.start,.map{grid-template-columns:1fr}.start{gap:1.5rem}.bar nav{margin-left:0}.lanes{gap:.4rem}.lanes button{font-size:.95rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.brand{display:flex;align-items:center;gap:.6rem}

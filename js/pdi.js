@@ -1,7 +1,16 @@
 /* Read-only connection to a personal developer instance.
-   OAuth authorization code with PKCE. The token lives in memory and is never stored. */
+   OAuth authorization code with PKCE. Tokens stay in this tab's session storage:
+   they survive a refresh and are cleared when the tab closes. */
 (function () {
-  let token = null, expires = 0;
+  const KEY = "csa-session";
+  let ses = null, renewing = null;
+  try { ses = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { /* none */ }
+  function keep(b, url, client) {
+    ses = { token: b.access_token, refresh: b.refresh_token || (ses && ses.refresh) || null, expires: Date.now() + (Number(b.expires_in) || 1800) * 1000, url, client };
+    try { sessionStorage.setItem(KEY, JSON.stringify(ses)); } catch (e) { /* storage unavailable */ }
+  }
+  function drop() { ses = null; try { sessionStorage.removeItem(KEY); } catch (e) { /* storage unavailable */ } }
+  const mine = () => !!ses && ses.url === Engine.state.pdi.url && ses.client === Engine.state.pdi.client;
   const redirect = () => location.origin + location.pathname;
   function clean(url) {
     let h = String(url || "").trim();
@@ -38,23 +47,39 @@
     } catch (e) { throw new Error("Your PDI blocked the sign-in request. Check that glide.oauth.cors.allowed.origin is exactly " + location.origin + ", including https://."); }
     const b = await r.json().catch(() => ({}));
     if (!r.ok || !b.access_token) throw new Error("Your PDI didn’t issue a token (status " + r.status + "). Check that the client is public and uses PKCE.");
-    token = b.access_token; expires = Date.now() + (Number(b.expires_in) || 1800) * 1000;
+    ses = null; keep(b, saved.url, saved.client);
     return true;
   }
-  const connected = () => !!token && Date.now() < expires;
+  const connected = () => mine() && (Date.now() < ses.expires || !!ses.refresh);
+  function renew() { // one renewal at a time; false means sign in again
+    if (!mine() || !ses.refresh) return Promise.resolve(false);
+    return renewing = renewing || (async () => {
+      const was = ses;
+      const r = await fetch(was.url + "/oauth_token.do", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: was.refresh, client_id: was.client }) });
+      const b = await r.json().catch(() => ({}));
+      if (ses !== was) return false; // disconnected meanwhile
+      if (!r.ok || !b.access_token) return false;
+      keep(b, was.url, was.client); return true;
+    })().finally(() => renewing = null);
+  }
+  const ended = () => { drop(); return new Error("Your PDI session ended. Connect again."); };
   async function exists(table, query) {
-    if (!connected()) throw new Error("Connect your PDI first. Sessions end when you reload the page.");
+    if (!connected()) throw new Error("Connect your PDI first.");
+    const ask = () => fetch(Engine.state.pdi.url + "/api/now/table/" + table + "?" + new URLSearchParams({ sysparm_query: query, sysparm_fields: "sys_id", sysparm_limit: "1" }),
+        { headers: { Accept: "application/json", Authorization: "Bearer " + ses.token } });
     let r;
     try {
-      r = await fetch(Engine.state.pdi.url + "/api/now/table/" + table + "?" + new URLSearchParams({ sysparm_query: query, sysparm_fields: "sys_id", sysparm_limit: "1" }),
-        { headers: { Accept: "application/json", Authorization: "Bearer " + token } });
-    } catch (e) { throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule may be missing the Authorization header, as in step 3."); }
-    if (r.status === 401) { token = null; throw new Error("Your PDI session ended. Connect again."); }
+      if (Date.now() > ses.expires - 30000 && !(await renew()) && (!ses || Date.now() >= ses.expires)) throw ended();
+      r = await ask();
+      if (r.status === 401 && await renew()) r = await ask();
+    } catch (e) { if (!ses) throw e; throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule may be missing the Authorization header, as in step 3."); }
+    if (r.status === 401) throw ended();
     if (r.status === 403) throw new Error("Your PDI user can’t read " + table + ".");
     if (!r.ok) throw new Error("Your PDI returned status " + r.status + ".");
     const b = await r.json().catch(() => null);
     if (!b || !Array.isArray(b.result)) throw new Error("Your PDI sent an unexpected reply. It may be waking up, so try again in a minute.");
     return b.result.length > 0;
   }
-  window.PDI = { clean, connect, finish, connected, exists, redirect, disconnect() { token = null; } };
+  window.PDI = { clean, connect, finish, connected, exists, redirect, disconnect: drop };
 })();
