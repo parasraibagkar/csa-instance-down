@@ -16,7 +16,7 @@ There's no build step. Open `index.html`, or publish the repository with GitHub 
 
 ## Connect a PDI
 
-Open Settings in the game and follow the three setup steps. The PDI address can be changed at any time. The sign-in uses OAuth with PKCE, and the access token is held in memory only. Never commit credentials to this repository.
+Open Settings in the game and follow the setup steps. The PDI address can be changed at any time. The sign-in uses OAuth with PKCE, and the access token is held in memory only. Never commit credentials to this repository.
 
 ## Edit the content
 

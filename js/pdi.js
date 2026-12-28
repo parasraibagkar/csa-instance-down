@@ -35,7 +35,7 @@
     try {
       r = await fetch(saved.url + "/oauth_token.do", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ grant_type: "authorization_code", code: p.get("code"), client_id: saved.client, redirect_uri: redirect(), code_verifier: saved.verifier }) });
-    } catch (e) { throw new Error("Your PDI blocked the sign-in request. Check that glide.oauth.cors.allowed.origin is set, as in step 2."); }
+    } catch (e) { throw new Error("Your PDI blocked the sign-in request. Check that glide.oauth.cors.allowed.origin is exactly " + location.origin + ", including https://."); }
     const b = await r.json().catch(() => ({}));
     if (!r.ok || !b.access_token) throw new Error("Your PDI didn’t issue a token (status " + r.status + "). Check that the client is public and uses PKCE.");
     token = b.access_token; expires = Date.now() + (Number(b.expires_in) || 1800) * 1000;
@@ -48,7 +48,7 @@
     try {
       r = await fetch(Engine.state.pdi.url + "/api/now/table/" + table + "?" + new URLSearchParams({ sysparm_query: query, sysparm_fields: "sys_id", sysparm_limit: "1" }),
         { headers: { Accept: "application/json", Authorization: "Bearer " + token } });
-    } catch (e) { throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule in step 3 may be missing."); }
+    } catch (e) { throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule may be missing the Authorization header, as in step 3."); }
     if (r.status === 401) { token = null; throw new Error("Your PDI session ended. Connect again."); }
     if (r.status === 403) throw new Error("Your PDI user can’t read " + table + ".");
     if (!r.ok) throw new Error("Your PDI returned status " + r.status + ".");
