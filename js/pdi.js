@@ -30,7 +30,7 @@
     const verifier = rnd(), state = rnd();
     sessionStorage.setItem("csa-oauth", JSON.stringify({ verifier, state, url, client }));
     const challenge = b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-    location.assign(url + "/oauth_auth.do?" + new URLSearchParams({ response_type: "code", client_id: client, redirect_uri: redirect(), state, code_challenge: challenge, code_challenge_method: "S256" }));
+    location.assign(url + "/oauth_auth.do?" + new URLSearchParams({ response_type: "code", scope: "useraccount", client_id: client, redirect_uri: redirect(), state, code_challenge: challenge, code_challenge_method: "S256" }));
   }
   async function finish() { // returns true when a sign-in just completed
     const p = new URLSearchParams(location.search);
@@ -73,9 +73,13 @@
       if (Date.now() > ses.expires - 30000 && !(await renew()) && (!ses || Date.now() >= ses.expires)) throw ended();
       r = await ask();
       if (r.status === 401 && await renew()) r = await ask();
-    } catch (e) { if (!ses) throw e; throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule may be missing the Authorization header, as in step 3."); }
+    } catch (e) { if (!ses) throw e; throw new Error("Couldn’t reach your PDI. It may be hibernating, or the CORS rule may be blocking sign-in tokens. Check step 3."); }
     if (r.status === 401) throw ended();
-    if (r.status === 403) throw new Error("Your PDI user can’t read " + table + ".");
+    if (r.status === 403) {
+      const why = await r.json().catch(() => null), d = String((why && why.error && why.error.detail) || "");
+      if (/unscoped/i.test(d)) { drop(); throw new Error("This sign-in is missing a permission the checks need. Connect again to fix it."); }
+      throw new Error("Your PDI user can’t read " + table + ".");
+    }
     if (!r.ok) throw new Error("Your PDI returned status " + r.status + ".");
     const b = await r.json().catch(() => null);
     if (!b || !Array.isArray(b.result)) throw new Error("Your PDI sent an unexpected reply. It may be waking up, so try again in a minute.");
