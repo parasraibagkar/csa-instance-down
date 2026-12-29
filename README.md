@@ -8,6 +8,7 @@ A browser game for practising the ServiceNow Certified System Administrator (CSA
 - **Catalog Kitchen:** items, record producers, order guides, variable sets and user criteria
 - **Live missions:** real tasks in your own PDI, checked with read-only calls
 - **Final inspection:** 60 questions in 90 minutes
+- **Learn:** short lessons with YouTube videos, loaded only when played
 - **Weak spots:** topics ranked by misses, exam weight and misplaced confidence
 
 ## Run it
@@ -21,6 +22,7 @@ Open Settings in the game and follow the setup steps. The PDI address can be cha
 ## Edit the content
 
 - Questions: `js/questions.js`
+- Lessons and videos: `js/videos.js`
 - Cases, cards, orders and missions: `js/games.js`
 
 The questions are original and were written from public documentation. Exam weights follow the January 2026 blueprint, as reported by third-party guides. Check them against the blueprint on ServiceNow University.

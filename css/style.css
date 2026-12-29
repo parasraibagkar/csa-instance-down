@@ -53,3 +53,5 @@ section{margin-bottom:2rem}
 @media(max-width:760px){#sky text{display:none}.start,.map{grid-template-columns:1fr}.start{gap:1.5rem}.bar nav{margin-left:0}.lanes{gap:.4rem}.lanes button{font-size:.95rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .brand{display:flex;align-items:center;gap:.6rem}
+.player iframe{display:block;width:100%;max-width:760px;aspect-ratio:16/9;border:0;border-radius:8px;background:var(--night);margin-bottom:1rem}
+.vids{list-style:none;padding:0;margin:0 0 1rem}.vids li{display:flex;gap:1rem;align-items:center;padding:.5rem 0}.vids button{flex:none;min-width:6.2rem}

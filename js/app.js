@@ -1,5 +1,5 @@
 (function () {
-  const { DOMAINS, TOPICS, QUESTIONS, CASES, CARDS, BASES, EXTRAS, ORDERS, MISSIONS } = CSA, E = Engine;
+  const { DOMAINS, TOPICS, QUESTIONS, CASES, CARDS, BASES, EXTRAS, ORDERS, MISSIONS, LESSONS } = CSA, E = Engine;
   const app = document.getElementById("app");
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = (s, r) => (r || app).querySelector(s), $$ = (s, r) => [...(r || app).querySelectorAll(s)];
@@ -40,6 +40,7 @@
     const done = Object.keys(S.missions).length;
     draw(`<div class="start"><section>${next}</section><section class="dist" aria-label="District power">${Object.keys(DOMAINS).map(d => `<div><span><b>${DOMAINS[d].district}</b><span>${DOMAINS[d].weight}% of exam</span></span><div class="note">${DOMAINS[d].name}</div><div class="meter" role="img" aria-label="${pct(E.domainMastery(d))} powered"><i style="width:${pct(E.domainMastery(d))}"></i></div></div>`).join("")}</section></div>
     <h2>Repair jobs</h2><ul class="list">
+    ${item("learn", "Learn", "Short lessons with videos. Start here if a topic is new to you.", "Open")}
     ${item("detective", "CI Detective", "Trace four outages through a CMDB map." + best("detective", " of 12"))}
     ${item("rush", "Board Rush", "Sort Visual Task Board cards for 60 seconds." + best("rush", " points"))}
     ${item("kitchen", "Catalog Kitchen", "Build what each customer ordered." + best("kitchen", " of " + ORDERS.length))}
@@ -164,17 +165,36 @@
     const w = E.weakest(), untested = Object.keys(TOPICS).filter(t => !E.topicStats(t).n), strong = Object.keys(TOPICS).map(E.topicStats).filter(s => s.n >= 4 && s.acc >= .85);
     const why = s => [s.blind ? `Certain but wrong ${s.blind} time${s.blind > 1 ? "s" : ""}` : "", s.lucky ? `${s.lucky} lucky guess${s.lucky > 1 ? "es" : ""}` : "", s.slow ? "Slow to answer" : "", s.n < 4 ? "Few answers so far" : ""].filter(Boolean).join(". ") || "Low accuracy";
     draw(`<h1>Weak spots</h1><p>Topics are ranked by how often you miss them, how much of the exam they’re worth, and how sure you were when you were wrong.</p>
-    ${w.length ? `<section class="scroll"><table><thead><tr><th>Topic</th><th>Accuracy</th><th>Why it’s here</th><th></th></tr></thead><tbody>${w.map(s => `<tr><td><b>${esc(TOPICS[s.t].name)}</b><br><span class="note">${DOMAINS[TOPICS[s.t].d].name}, ${DOMAINS[TOPICS[s.t].d].weight}%</span></td><td>${pct(s.acc)}<br><span class="note">last ${s.n}</span></td><td>${why(s)}</td><td><button type="button" data-t="${s.t}">Practise</button></td></tr>`).join("")}</tbody></table></section>` : `<p><b>${E.state.log.length ? "Nothing stands out yet." : "No answers yet."}</b> ${E.state.diagnosed ? "Keep playing to test more topics." : `<a href="#diagnostic">Take the first check</a> to find your weak spots.`}</p>`}
+    ${w.length ? `<section class="scroll"><table><thead><tr><th>Topic</th><th>Accuracy</th><th>Why it’s here</th><th></th></tr></thead><tbody>${w.map(s => `<tr><td><b>${esc(TOPICS[s.t].name)}</b><br><span class="note">${DOMAINS[TOPICS[s.t].d].name}, ${DOMAINS[TOPICS[s.t].d].weight}%</span></td><td>${pct(s.acc)}<br><span class="note">last ${s.n}</span></td><td>${why(s)}</td><td><button type="button" data-t="${s.t}">Practise</button>${lessonFor(s.t) ? ` <a href="#learn-${lessonFor(s.t).id}">Learn</a>` : ""}</td></tr>`).join("")}</tbody></table></section>` : `<p><b>${E.state.log.length ? "Nothing stands out yet." : "No answers yet."}</b> ${E.state.diagnosed ? "Keep playing to test more topics." : `<a href="#diagnostic">Take the first check</a> to find your weak spots.`}</p>`}
     ${strong.length ? `<h2>Holding up well</h2><p>${strong.map(s => esc(TOPICS[s.t].name)).join(", ")}</p>` : ""}${untested.length ? `<h2>Not tested yet</h2><p>${untested.map(t => esc(TOPICS[t].name)).join(", ")}</p>` : ""}<a class="btn" href="#home">Back to the city</a>`);
-    $$("[data-t]").forEach(b => b.onclick = () => { const t = b.dataset.t; quiz({ title: TOPICS[t].name, qs: E.shuffle(QUESTIONS.filter(q => q.t === t)).slice(0, 10), done: r => results("Practice complete", r) }); });
+    $$("[data-t]").forEach(b => b.onclick = () => practise(b.dataset.t));
   }
+
+  // ---------- Learn ----------
+  const lessonFor = t => LESSONS.find(l => l.t === t);
+  function learn(id) {
+    const none = Object.keys(TOPICS).filter(t => !lessonFor(t));
+    draw(`<h1>Learn</h1><p>Read the short version, watch a video, then practise. Videos load from YouTube only when you select one.</p>
+    <section>${LESSONS.map(l => `<details id="l-${l.id}" ${l.id === id ? "open" : ""}><summary>${esc(l.title)}<span>${l.vids.length} video${l.vids.length > 1 ? "s" : ""}</span></summary>${l.idea.map(p => `<p>${esc(p)}</p>`).join("")}<div class="player"></div>
+      <ul class="vids">${l.vids.map(v => `<li><button type="button" data-v="${v[0]}">Play</button><div><b>${esc(v[1])}</b><br><span class="note">${esc(v[2])}, ${v[3]}. <a href="https://www.youtube.com/watch?v=${v[0]}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></span></div></li>`).join("")}</ul>
+      ${l.t ? `<button type="button" class="main" data-p="${l.t}">Practise ${esc(TOPICS[l.t].name)}</button>` : ""}</details>`).join("")}</section>
+    <h2>More topics on YouTube</h2><p>These don’t have a lesson yet. Each link searches YouTube.</p><p>${none.map(t => `<a href="https://www.youtube.com/results?search_query=${encodeURIComponent("ServiceNow " + TOPICS[t].name + " tutorial")}" target="_blank" rel="noopener noreferrer">${esc(TOPICS[t].name)}</a>`).join(", ")}</p>
+    <p class="note">The videos belong to their creators, and most are not made by ServiceNow. Older ones may show a different interface.</p>`);
+    $$("[data-v]").forEach(b => b.onclick = () => { $$(".player").forEach(p => p.replaceChildren()); $$("[data-v]").forEach(x => x.textContent = "Play");
+      const f = document.createElement("iframe"), v = LESSONS.flatMap(l => l.vids).find(x => x[0] === b.dataset.v);
+      f.title = v[1]; f.referrerPolicy = "strict-origin-when-cross-origin"; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true;
+      f.src = "https://www.youtube-nocookie.com/embed/" + v[0] + "?autoplay=1&rel=0"; const box = $(".player", b.closest("details")); box.append(f); b.textContent = "Playing"; box.scrollIntoView({ block: "nearest" }); });
+    $$("details").forEach(d => d.ontoggle = () => { if (!d.open) { $(".player", d).replaceChildren(); $$("[data-v]", d).forEach(x => x.textContent = "Play"); } });
+    $$("[data-p]").forEach(b => b.onclick = () => practise(b.dataset.p));
+  }
+  const practise = t => quiz({ title: TOPICS[t].name, qs: E.shuffle(QUESTIONS.filter(q => q.t === t)).slice(0, 10), done: r => results("Practice complete", r) });
 
   // ---------- Live missions ----------
   function live() {
     const S = E.state, on = PDI.connected(), url = S.pdi.url;
     draw(`<h1>Live missions</h1><p>Do each task in your own PDI, then have the game check for the record. The game only reads. It never changes your instance.</p>
     <p>${on ? `<span class="good">Connected to ${esc(url.replace("https://", ""))}.</span> <button type="button" class="plain" id="dis">Disconnect</button>` : url && S.pdi.client ? `<button class="main" id="con">Connect to ${esc(url.replace("https://", ""))}</button>` : `<a class="btn main" href="#settings">Set up your PDI</a>`}</p><p id="msg" class="err" role="alert">${esc(notice)}</p>
-    <section>${MISSIONS.map(m => `<details><summary>${m.title}<span>${S.missions[m.id] ? "Done" : esc(TOPICS[m.t].name)}</span></summary><p><b>${m.task}</b></p><p>${m.show.length > 1 ? "Tables" : "Table"}: ${m.show.map(t => `<code>${t}</code>`).join(", ")}</p><ol class="steps">${m.steps.map(s => `<li>${s}</li>`).join("")}</ol><div class="row"><button type="button" class="main" data-m="${m.id}" ${on ? "" : "disabled"}>Check my work</button></div><p role="status" data-r="${m.id}">${S.missions[m.id] ? `<span class="good">Done.</span> ${m.lesson}` : on ? "" : "Connect your PDI to have this checked."}</p></details>`).join("")}</section>`);
+    <section>${MISSIONS.map(m => `<details><summary>${m.title}<span>${S.missions[m.id] ? "Done" : esc(TOPICS[m.t].name)}</span></summary><p><b>${m.task}</b> ${lessonFor(m.t) ? `<a href="#learn-${lessonFor(m.t).id}">Learn the concept first</a>` : ""}</p><p>${m.show.length > 1 ? "Tables" : "Table"}: ${m.show.map(t => `<code>${t}</code>`).join(", ")}</p><ol class="steps">${m.steps.map(s => `<li>${s}</li>`).join("")}</ol><div class="row"><button type="button" class="main" data-m="${m.id}" ${on ? "" : "disabled"}>Check my work</button></div><p role="status" data-r="${m.id}">${S.missions[m.id] ? `<span class="good">Done.</span> ${m.lesson}` : on ? "" : "Connect your PDI to have this checked."}</p></details>`).join("")}</section>`);
     notice = "";
     const dis = $("#dis"); if (dis) dis.onclick = () => { PDI.disconnect(); live(); toast("Disconnected from your PDI"); };
     const con = $("#con"); if (con) con.onclick = () => PDI.connect().catch(e => $("#msg").textContent = e.message);
@@ -194,9 +214,9 @@
     $("#r").onclick = e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Reset for good"; $("#rm").textContent = "This clears every answer and score. Select again to confirm."; } else { E.reset(); e.target.textContent = "Reset progress"; delete e.target.dataset.sure; $("#rm").textContent = "Progress reset."; sky(); } };
   }
 
-  const GO = { home, diagnostic, review, exam, detective, rush, kitchen, weak, live, settings };
-  function route() { clearInterval(timer); keys = null; busy = null; const h = location.hash.slice(1), k = Object.prototype.hasOwnProperty.call(GO, h) ? h : "home";
-    document.querySelectorAll(".bar nav a").forEach(a => a.getAttribute("href") === "#" + k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); GO[k](); window.scrollTo(0, 0); }
+  const GO = { home, diagnostic, review, exam, detective, rush, kitchen, learn, weak, live, settings };
+  function route() { clearInterval(timer); keys = null; busy = null; const [h, sub] = location.hash.slice(1).split("-"), k = Object.prototype.hasOwnProperty.call(GO, h) ? h : "home";
+    document.querySelectorAll(".bar nav a").forEach(a => a.getAttribute("href") === "#" + k ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); GO[k](k === "learn" ? sub : undefined); window.scrollTo(0, 0); const at = k === "learn" && sub && document.getElementById("l-" + sub); if (at) at.scrollIntoView(); }
   window.addEventListener("hashchange", route);
   document.addEventListener("keydown", e => { if (keys && !e.ctrlKey && !e.metaKey && !e.altKey) keys(e); });
   window.addEventListener("beforeunload", e => { if (busy) e.preventDefault(); });
