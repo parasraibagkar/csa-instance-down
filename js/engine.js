@@ -53,7 +53,8 @@
       .slice(0, size - ds.reduce((a, d) => a + want[d], 0)).forEach(d => want[d]++);
     let out = [];
     ds.forEach(d => {
-      const by = {}; shuffle(CSA.QUESTIONS.filter(q => q.d === d)).forEach(q => (by[q.t] = by[q.t] || []).push(q));
+      const by = {}; // questions you have not seen go last, because they are taken from the end
+      shuffle(CSA.QUESTIONS.filter(q => q.d === d)).sort((a, b) => !!S.q[b.id] - !!S.q[a.id]).forEach(q => (by[q.t] = by[q.t] || []).push(q));
       const lanes = shuffle(Object.values(by)), pick = [];
       while (pick.length < want[d] && lanes.some(l => l.length)) lanes.forEach(l => { if (l.length && pick.length < want[d]) pick.push(l.pop()); });
       out = out.concat(pick);

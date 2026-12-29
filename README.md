@@ -21,7 +21,7 @@ Open Settings in the game and follow the setup steps. The PDI address can be cha
 
 ## Edit the content
 
-- Questions: `js/questions.js`
+- Questions: `js/questions.js` and `js/questions-more.js` (add new ones at the end)
 - Lessons and videos: `js/videos.js`
 - Cases, cards, orders and missions: `js/games.js`
 
